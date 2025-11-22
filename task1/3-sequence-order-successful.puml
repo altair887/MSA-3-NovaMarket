@@ -1,0 +1,48 @@
+@startuml
+
+title Успешное оформление заказа
+
+actor Buyer as B
+participant "Mobile App" as MA
+participant "Order Service" as OS
+participant "WarehouseService" as WS
+participant "Payment Service" as PS
+participant "Delivery Service" as DS
+participant "Kafka" as KF
+participant "Notification Service" as NS
+
+== Оформление заказа ==
+B -> MA: Выбирает товары для заказа
+MA -> OS: Создает заказ
+OS -> KF: [OrderCreated]
+
+== Бронирование товаров на складе ==
+KF -> WS: [OrderCreated]
+WS -> WS: Резерв товаров на складе
+WS -> KF: [WarehouseOrderReserved]
+KF -> OS: [WarehouseOrderReserved]
+
+== Обработка платежа ==
+OS -> PS: Оплата платежа
+PS -> PS: Заполнение данных платежа
+PS -> PS: Отправка данных в шлюз
+PS -> KF: [PaymentSucceeded]
+
+== Финализация заказа ==
+KF -> OS: [PaymentSucceeded]
+OS -> KF: [OrderCompleted]
+
+== Запрос на доставку ==
+KF -> DS: [OrderCompleted]
+DS -> DS: Создание доставки
+DS -> KF: [DeliveryRequestConfirmed]
+
+== Уведомления ==
+KF -> NS: [OrderCompleted]
+NS -> NS: Отправка уведомлений Покупателю, Продавцу
+
+== Обновление статуса ==
+KF -> OS: [DeliveryRequestConfirmed]
+OS -> KF: OrderStatusChanged
+
+@enduml
