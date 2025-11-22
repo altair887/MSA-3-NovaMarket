@@ -1,0 +1,68 @@
+@startuml
+!include <C4/C4_Container>
+
+title "NovaMarket"
+
+LAYOUT_LEFT_RIGHT()
+
+Person(user, "Пользователь")
+
+System_Ext(PaymentGateway, "Шлюз платёжной системы")
+System_Ext(LogisticsGateway, "Шлюз взаимодействия со службой доставки")
+System_Ext(NotificationGateway, "Шлюз нотификаций")
+
+Container(mobileApp, "Мобильное приложение")
+
+System_Boundary(novaMarketSystem, "NovaMarket") {
+
+    Container(apiGateway, "API Gateway")
+
+    Container(NotificationService, "Сервис уведомлений", "", "Сервис уведомлений пользователей, продавцов")
+    Container(OrderCardService, "Сервис управления заказами", "", "Наполнение корзины, оформление заказов.")
+    Container(PaymentService, "Платежный сервис", "", "Обработка и хранение данных о платежах")
+    Container(WarehouseService, "Управление складом", "", "Данные по наличию товаров на складе")
+    Container(CatalogService, "Служба каталога товаров", "", "Содержит актуальные товары, их цены и описание")
+    Container(DeliveryService, "Служба доставки", "", "Доставляет заказ")
+
+   Container_Boundary(kafka, "Брокер сообщений") {
+        ContainerQueue(OrderTopic, "Топик событий управления заказами")
+        ContainerQueue(PaymentTopic, "Топик событий службы оплаты")
+        ContainerQueue(WarehouseTopic, "Топик событий склада")
+        ContainerQueue(DeliveryTopic, "Топик событий доставки")
+    }
+
+    Rel(user, mobileApp, '')
+
+    Rel(mobileApp, apiGateway, "REST")
+
+    Rel(apiGateway, WarehouseService, "REST")
+    Rel(apiGateway, OrderCardService, "REST")
+    Rel(apiGateway, PaymentService, "REST")
+    Rel(apiGateway, NotificationService, "REST")
+    Rel(apiGateway, CatalogService, "REST")
+    Rel(apiGateway, DeliveryService, "REST")
+    
+    Rel(DeliveryService, LogisticsGateway, "REST", "Создание доставок")
+    Rel(NotificationService, NotificationGateway, "REST", "Отправление нотификаций")
+    Rel(PaymentService, PaymentGateway, "REST", "Офрмление платежей")
+
+    Rel(OrderCardService, OrderTopic, "Публикует: OrderCreated, OrderCompleted, OrderCancellationRequested, OrderStatusChanged, OrderCancelled", "Kafka")
+    Rel(OrderCardService, DeliveryTopic, "Подписан: DeliveryRequestConfirmed", "Kafka")
+    Rel(OrderCardService, PaymentTopic, "Подписан: PaymentPerformed, PaymentCancelled, PaymentTimeout, RefundSucceeded, RefundFailed", "Kafka")
+    Rel(OrderCardService, WarehouseTopic, "Подписан: WarehouseOrderRejected, WarehouseInventoryReleased", "Kafka")
+    Rel(OrderCardService, DeliveryTopic, "Подписан: OrderDeliveryStatusChanged", "Kafka")
+
+    Rel(PaymentService, PaymentTopic, "Публикует: PaymentPerformed, PaymentCancelled, PaymentTimeout, RefundSucceeded, RefundFailed, PaymentFailed", "Kafka")
+    Rel(PaymentService, OrderTopic, "Подписан: OrderCancellationRequested", "Kafka")
+
+    Rel(WarehouseService, OrderTopic, "Подписан: OrderCreated, OrderCancellationRequested", "kafka")
+    Rel(WarehouseService, WarehouseTopic, "Публикует: WarehouseOrderReserved, WarehouseOrderRejected, WarehouseInventoryReleased ", "kafka")
+
+    Rel(DeliveryService, OrderTopic, "Подписан: OrderCompleted, OrderCancellationRequested", "kafka")
+    Rel(DeliveryService, DeliveryTopic, "Публикует: DeliveryRequestConfirmed, DeliveryRequestFailed, OrderDeliveryStatusChanged", "kafka")
+
+    Rel(NotificationService, PaymentTopic, "Подписан: PaymentPerformed", "kafka")
+    Rel(NotificationService, OrderTopic, "Подписан: OrderStatusChanged, OrderCancelled", "kafka")
+}
+
+@enduml
